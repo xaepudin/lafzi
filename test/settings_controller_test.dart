@@ -62,4 +62,18 @@ void main() {
     expect(settings.showSimilarity, isTrue);
     expect(tester.widget<SwitchListTile>(tile).value, isTrue);
   });
+
+  test('arabic font size defaults, clamps, and persists', () async {
+    final settings = SettingsController();
+    await settings.load();
+    expect(settings.arabicFontSize, SettingsController.defaultArabicFontSize);
+
+    await settings.setArabicFontSize(32);
+    final reloaded = SettingsController();
+    await reloaded.load();
+    expect(reloaded.arabicFontSize, 32);
+
+    await reloaded.setArabicFontSize(99);
+    expect(reloaded.arabicFontSize, SettingsController.maxArabicFontSize);
+  });
 }

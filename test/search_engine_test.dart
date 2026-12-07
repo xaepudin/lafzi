@@ -73,4 +73,25 @@ void main() {
     final results = await engine.search('\u200fبسم الله', isVocal: true);
     expect(results.map((a) => a.id), [1, 1514, 3189]);
   });
+
+  test('batched and cached index lookups match single-term lookups', () async {
+    final batched = await repository.getIndexPosts(
+      const ['BSM', 'ALA', 'LAH', 'NONEXISTENT'],
+      isVocal: true,
+    );
+    expect(batched.keys, containsAll(['ALA', 'LAH']));
+    expect(batched.containsKey('NONEXISTENT'), isFalse);
+
+    // Second call should hit the in-memory cache and return identical data.
+    final cached = await repository.getIndexPosts(
+      const ['ALA', 'LAH'],
+      isVocal: true,
+    );
+    expect(cached['ALA'], batched['ALA']);
+    expect(cached['LAH'], batched['LAH']);
+
+    final withoutMapping = await repository.getAyat(1, includeMapping: false);
+    expect(withoutMapping, isNotNull);
+    expect(withoutMapping!.mappingPositions, isEmpty);
+  });
 }

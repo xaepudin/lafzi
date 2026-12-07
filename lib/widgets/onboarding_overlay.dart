@@ -54,7 +54,7 @@ class _OnboardingOverlayState extends State<OnboardingOverlay>
         anchor: OnboardingAnchor.voice,
         title: AppStrings.onboardingVoiceTitle,
         message: AppStrings.onboardingVoiceMessage,
-        above: false,
+        above: true,
         round: true,
       ),
       _Step(
@@ -189,18 +189,27 @@ class _OnboardingOverlayState extends State<OnboardingOverlay>
                   child: GestureDetector(
                     behavior: HitTestBehavior.opaque,
                     onTapUp: _handleTap,
-                    child: AnimatedBuilder(
-                      animation: _pulse,
-                      builder: (context, _) {
-                        return CustomPaint(
-                          painter: _SpotlightPainter(
-                            highlight: rect,
-                            radius: radius,
-                            borderColor: theme.colorScheme.primary,
-                            strokeAlpha: 0.35 + 0.65 * _pulse.value,
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        RepaintBoundary(
+                          child: CustomPaint(
+                            painter: _SpotlightDimPainter(
+                              highlight: rect,
+                              radius: radius,
+                            ),
                           ),
-                        );
-                      },
+                        ),
+                        if (rect != null)
+                          CustomPaint(
+                            painter: _SpotlightBorderPainter(
+                              highlight: rect,
+                              radius: radius,
+                              borderColor: theme.colorScheme.primary,
+                              pulse: _pulse,
+                            ),
+                          ),
+                      ],
                     ),
                   ),
                 ),
@@ -380,18 +389,11 @@ class _CardLayoutDelegate extends SingleChildLayoutDelegate {
   }
 }
 
-class _SpotlightPainter extends CustomPainter {
-  _SpotlightPainter({
-    required this.highlight,
-    required this.radius,
-    required this.borderColor,
-    required this.strokeAlpha,
-  });
+class _SpotlightDimPainter extends CustomPainter {
+  _SpotlightDimPainter({required this.highlight, required this.radius});
 
   final Rect? highlight;
   final double radius;
-  final Color borderColor;
-  final double strokeAlpha;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -402,29 +404,52 @@ class _SpotlightPainter extends CustomPainter {
       return;
     }
 
-    canvas.saveLayer(Offset.zero & size, Paint());
-    canvas.drawRect(Offset.zero & size, dim);
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(rect, Radius.circular(radius)),
-      Paint()..blendMode = BlendMode.clear,
-    );
-    canvas.restore();
+    // Use an even-odd path instead of saveLayer + BlendMode.clear so the
+    // dimmed cutout renders in a single pass with no offscreen buffer.
+    final path = Path()
+      ..fillType = PathFillType.evenOdd
+      ..addRect(Offset.zero & size)
+      ..addRRect(RRect.fromRectAndRadius(rect, Radius.circular(radius)));
+    canvas.drawPath(path, dim);
+  }
 
+  @override
+  bool shouldRepaint(_SpotlightDimPainter oldDelegate) {
+    return highlight != oldDelegate.highlight || radius != oldDelegate.radius;
+  }
+}
+
+class _SpotlightBorderPainter extends CustomPainter {
+  _SpotlightBorderPainter({
+    required this.highlight,
+    required this.radius,
+    required this.borderColor,
+    required this.pulse,
+  }) : super(repaint: pulse);
+
+  final Rect highlight;
+  final double radius;
+  final Color borderColor;
+  final Animation<double> pulse;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final strokeAlpha = 0.35 + 0.65 * pulse.value;
     final border = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = 2.5
       ..color = borderColor.withValues(alpha: strokeAlpha);
     canvas.drawRRect(
-      RRect.fromRectAndRadius(rect, Radius.circular(radius)),
+      RRect.fromRectAndRadius(highlight, Radius.circular(radius)),
       border,
     );
   }
 
   @override
-  bool shouldRepaint(_SpotlightPainter oldDelegate) {
+  bool shouldRepaint(_SpotlightBorderPainter oldDelegate) {
     return highlight != oldDelegate.highlight ||
         radius != oldDelegate.radius ||
-        strokeAlpha != oldDelegate.strokeAlpha ||
-        borderColor != oldDelegate.borderColor;
+        borderColor != oldDelegate.borderColor ||
+        pulse != oldDelegate.pulse;
   }
 }

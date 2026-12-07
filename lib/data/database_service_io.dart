@@ -19,6 +19,7 @@ class DatabaseService {
 
   AyatDb? _database;
   Future<AyatDb>? _opening;
+  String? _verifiedDbPath;
 
   final ValueNotifier<double?> _downloadProgress = ValueNotifier<double?>(null);
 
@@ -61,39 +62,49 @@ class DatabaseService {
       DatabaseMetadata.databaseName,
     );
     if (!await File(dbPath).exists()) {
+      _verifiedDbPath = null;
       return true;
     }
     final preferences = await SharedPreferences.getInstance();
-    return preferences.getInt(DatabaseMetadata.versionKey) !=
+    final upToDate =
+        preferences.getInt(DatabaseMetadata.versionKey) ==
         DatabaseMetadata.assetDatabaseVersion;
+    _verifiedDbPath = upToDate ? dbPath : null;
+    return !upToDate;
   }
 
   Future<AyatDb> _open() async {
-    final directory = await getDatabasesPath();
-    final dbPath = p.join(directory, DatabaseMetadata.databaseName);
-    await Directory(directory).create(recursive: true);
+    final String dbPath;
+    if (_verifiedDbPath != null) {
+      dbPath = _verifiedDbPath!;
+    } else {
+      final directory = await getDatabasesPath();
+      dbPath = p.join(directory, DatabaseMetadata.databaseName);
+      await Directory(directory).create(recursive: true);
 
-    if (await needsInstall()) {
-      final preferences = await SharedPreferences.getInstance();
-      await _removeDatabaseFiles(dbPath);
+      if (await needsInstall()) {
+        final preferences = await SharedPreferences.getInstance();
+        await _removeDatabaseFiles(dbPath);
 
-      final data = await rootBundle.load(DatabaseMetadata.assetPath);
-      final bytes = data.buffer.asUint8List(
-        data.offsetInBytes,
-        data.lengthInBytes,
-      );
+        final data = await rootBundle.load(DatabaseMetadata.assetPath);
+        final bytes = data.buffer.asUint8List(
+          data.offsetInBytes,
+          data.lengthInBytes,
+        );
 
-      final tempFile = File('$dbPath.tmp');
-      await tempFile.writeAsBytes(bytes, flush: true);
-      if (await File(dbPath).exists()) {
-        await File(dbPath).delete();
+        final tempFile = File('$dbPath.tmp');
+        await tempFile.writeAsBytes(bytes, flush: true);
+        if (await File(dbPath).exists()) {
+          await File(dbPath).delete();
+        }
+        await tempFile.rename(dbPath);
+
+        await preferences.setInt(
+          DatabaseMetadata.versionKey,
+          DatabaseMetadata.assetDatabaseVersion,
+        );
       }
-      await tempFile.rename(dbPath);
-
-      await preferences.setInt(
-        DatabaseMetadata.versionKey,
-        DatabaseMetadata.assetDatabaseVersion,
-      );
+      _verifiedDbPath = dbPath;
     }
 
     final db = SqfliteAyatDb(await openDatabase(dbPath, readOnly: true));

@@ -15,7 +15,7 @@ abstract final class ArabicTextStyle {
     return TextStyle(
       fontFamily: fontFamily,
       fontSize: fontSize,
-      height: 1.65,
+      height: 1.78,
       color: Theme.of(context).colorScheme.onSurface,
     );
   }

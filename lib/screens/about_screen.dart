@@ -3,7 +3,9 @@ import 'package:flutter/material.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../core/app_colors.dart';
 import '../core/app_strings.dart';
+import '../widgets/reading_column.dart';
 
 class AboutScreen extends StatefulWidget {
   const AboutScreen({super.key});
@@ -42,50 +44,52 @@ class _AboutScreenState extends State<AboutScreen> {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
 
-    return FutureBuilder<PackageInfo>(
-      future: _packageInfo,
-      builder: (context, snapshot) {
-        final version = snapshot.data?.version ?? '';
-        return Scaffold(
-          appBar: AppBar(
-            leading: IconButton(
-              icon: const Icon(Icons.arrow_back),
-              onPressed: () => Navigator.of(context).pop(),
-            ),
-            title: Text(
+    return Scaffold(
+      appBar: AppBar(
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back),
+          onPressed: () => Navigator.of(context).pop(),
+        ),
+        title: FutureBuilder<PackageInfo>(
+          future: _packageInfo,
+          builder: (context, snapshot) {
+            final version = snapshot.data?.version ?? '';
+            return Text(
               version.isEmpty
                   ? AppStrings.about
                   : AppStrings.aboutTitle(version),
-            ),
-          ),
-          body: SafeArea(
-            top: false,
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
-              child: Card(
-                elevation: 0,
-                color: scheme.surface,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(24),
-                  side: BorderSide(color: scheme.outlineVariant),
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.all(20),
-                  child: Text.rich(
-                    TextSpan(
-                      style: theme.textTheme.bodyLarge?.copyWith(
-                        color: scheme.onSurfaceVariant,
-                        height: 1.5,
-                      ),
-                      children: _buildSpans(theme),
+            );
+          },
+        ),
+      ),
+      body: SafeArea(
+        top: false,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+          child: ReadingColumn(
+            child: Card(
+              elevation: 0,
+              color: context.lafziColors.cardBackground,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(24),
+                side: BorderSide(color: scheme.outlineVariant),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.all(20),
+                child: Text.rich(
+                  TextSpan(
+                    style: theme.textTheme.bodyLarge?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                      height: 1.55,
                     ),
+                    children: _buildSpans(theme),
                   ),
                 ),
               ),
             ),
           ),
-        );
-      },
+        ),
+      ),
     );
   }
 

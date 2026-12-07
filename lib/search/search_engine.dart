@@ -66,6 +66,26 @@ class SearchEngine {
       return const [];
     }
 
+    // Score only the surviving documents after threshold filtering rather than
+    // sorting and running LIS across every ayat matched by a common trigram.
+    for (final document in filtered.values) {
+      document.matchedTermsCountScore = document.matchedTrigramsCount;
+
+      final flattened = <int>[];
+      for (final sequence in document.matchedTerms.values) {
+        flattened.addAll(sequence);
+      }
+
+      final lis = SearchScoring.longestContiguousSubsequence(flattened, 7);
+      document.lis = lis;
+      document.matchedTermsOrderScore = lis.length;
+      document.matchedTermsContiguityScore =
+          SearchScoring.reciprocalDiffAverage(lis);
+      document.score =
+          document.matchedTermsOrderScore *
+          document.matchedTermsContiguityScore;
+    }
+
     final ayatMap = await _repository.getAyatMap(
       filtered.keys,
       isVocal: isVocal,
@@ -112,12 +132,17 @@ class SearchEngine {
   }) async {
     final matched = <int, FoundDocument>{};
     final trigrams = TrigramExtractor.extract(queryFinal);
+    if (trigrams.isEmpty) {
+      return matched;
+    }
+
+    final posts = await _repository.getIndexPosts(
+      trigrams.keys,
+      isVocal: isVocal,
+    );
 
     for (final trigram in trigrams.entries) {
-      final post = await _repository.getIndexPost(
-        trigram.key,
-        isVocal: isVocal,
-      );
+      final post = posts[trigram.key];
       if (post == null) {
         // The Android code assumed every generated trigram exists in the
         // index. Skipping an absent term is equivalent for real hits and
@@ -125,11 +150,9 @@ class SearchEngine {
         continue;
       }
 
+      final queryFrequency = trigram.value.frequency;
       for (final entry in post.entries) {
-        final ayatId = int.tryParse(entry.key);
-        if (ayatId == null) {
-          continue;
-        }
+        final ayatId = entry.key;
         final positions = entry.value;
 
         var document = matched[ayatId];
@@ -139,7 +162,6 @@ class SearchEngine {
             ..matchedTrigramsCount = 1;
           matched[ayatId] = document;
         } else {
-          final queryFrequency = trigram.value.frequency;
           final termFrequency = positions.length;
           document.matchedTrigramsCount += queryFrequency < termFrequency
               ? queryFrequency
@@ -148,24 +170,6 @@ class SearchEngine {
 
         document.matchedTerms[trigram.key] = positions;
       }
-    }
-
-    for (final document in matched.values) {
-      document.matchedTermsCountScore = document.matchedTrigramsCount;
-
-      final flattened = <int>[];
-      for (final sequence in document.matchedTerms.values) {
-        flattened.addAll(sequence);
-      }
-
-      final lis = SearchScoring.longestContiguousSubsequence(flattened, 7);
-      document.lis = lis;
-      document.matchedTermsOrderScore = lis.length;
-      document.matchedTermsContiguityScore =
-          SearchScoring.reciprocalDiffAverage(lis);
-      document.score =
-          document.matchedTermsOrderScore *
-          document.matchedTermsContiguityScore;
     }
 
     return matched;
@@ -182,7 +186,10 @@ class SearchEngine {
       return const [];
     }
 
-    final ayatMap = await _repository.getAyatMap(hits.map((hit) => hit.docId));
+    final ayatMap = await _repository.getAyatMap(
+      hits.map((hit) => hit.docId),
+      includeMapping: false,
+    );
     final results = <AyatQuran>[];
     for (final hit in hits) {
       final ayat = ayatMap[hit.docId];

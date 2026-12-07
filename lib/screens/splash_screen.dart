@@ -25,8 +25,8 @@ class _SplashScreenState extends State<SplashScreen> {
   // On the web the database is fetched and opened on every load, so the
   // spinner is already meaningful and the artificial delay can be shorter.
   static Duration get _minimumSplashDuration => kIsWeb
-      ? const Duration(milliseconds: 250)
-      : const Duration(milliseconds: 1200);
+      ? const Duration(milliseconds: 200)
+      : const Duration(milliseconds: 500);
 
   Object? _error;
 
