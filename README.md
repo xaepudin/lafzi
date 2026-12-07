@@ -1,45 +1,39 @@
 # Lafzi
 
-Cari ayat Al-Qur'an lewat pelafalan bahasa Indonesia, tanpa harus bisa menulis huruf Arab. Ketik saja seperti yang terdengar (misalnya `allahu samad` atau `yabunayya`), atau tempel teks Arab langsung.
+Port Flutter dari [Lafzi Android](https://github.com/lafzi/lafzi-android) buat nyari ayat Al-Qur'an lewat pelafalan bahasa Indonesia (mis. `allahu samad`, `yabunayya`) atau teks Arab langsung — jalan di Android, iOS, macOS, dan web.
 
-Versi web bisa langsung dicoba di <https://lafzi.pages.dev> dan tetap jalan offline setelah dibuka sekali.
+Coba langsung di browser: **<https://lafzi.pages.dev>** (bisa jalan offline setelah dibuka sekali).
 
 <p align="center">
-  <img src="docs/screenshots/home.png" alt="Beranda Lafzi" width="23%" />
-  <img src="docs/screenshots/results.png" alt="Hasil pencarian Lafzi" width="23%" />
-  <img src="docs/screenshots/detail.png" alt="Detail ayat Lafzi" width="23%" />
+  <img src="docs/screenshots/home.png" alt="Beranda" width="23%" />
+  <img src="docs/screenshots/results.png" alt="Hasil pencarian" width="23%" />
+  <img src="docs/screenshots/detail.png" alt="Detail ayat" width="23%" />
   <img src="docs/screenshots/share.png" alt="Bagikan gambar ayat" width="23%" />
 </p>
 
-## Yang bisa dilakukan
+## Pasang / Unduh
 
-- Cari dengan ejaan Latin sesuai pelafalan Indonesia, teks Arab, atau suara (Android, iOS, macOS).
-- Filter hasil langsung dari daftar: aktif/nonaktifkan pencocokan vokal, sembunyikan terjemahan, atau saring per surat kalau hasilnya banyak.
-- Simpan riwayat pencarian terakhir secara lokal.
-- Buka ayat lengkap dan geser ke ayat sebelum/sesudahnya, lengkap dengan pengaturan ukuran huruf Arab (`Kecil`, `Sedang`, `Besar`).
-- Salin atau bagikan ayat langsung dari hasil pencarian maupun halaman detail, dalam bentuk teks atau gambar (pilihan tema Kertas, Zamrud, dan Gelap).
-- Tema terang dan gelap mengikuti sistem.
+- **Web:** buka <https://lafzi.pages.dev>. Semua pencarian diproses lokal di browser pakai SQLite WebAssembly.
+- **Android:** ambil APK di [Releases](https://github.com/xaepudin/lafzi/releases) (`arm64-v8a` buat HP modern, `armeabi-v7a` buat HP lama). Package ID-nya beda dari Lafzi Android lama, jadi bisa dipasang bareng.
+- **iOS & macOS:** tersedia `.ipa` (unsigned, perlu sideload/resign) dan `.dmg` (belum dinotarisasi) di [Releases](https://github.com/xaepudin/lafzi/releases).
 
-## Cara pakai & unduh
+## Jalanin lokal
 
-- **Web:** buka <https://lafzi.pages.dev>. Semua pencarian jalan lokal di browser tanpa server.
-- **Android:** unduh APK dari [Releases](https://github.com/xaepudin/lafzi/releases) (`arm64-v8a` untuk HP modern, `armeabi-v7a` untuk perangkat lama). ID paketnya beda dengan Lafzi Android asli, jadi bisa dipasang berbarengan.
-- **iOS:** tersedia `Lafzi-*-unsigned.ipa` di Releases (perlu ditandatangani ulang lewat alat sideloading).
-- **macOS:** tersedia `Lafzi-*.dmg` di Releases (belum dinotarisasi; izinkan dari System Settings > Privacy & Security saat pertama buka).
+```bash
+flutter pub get
+flutter run
+flutter test
+```
 
-Kalau hasil pencarian kosong, coba ketuk **Coba tanpa huruf vokal** (misalnya supaya `munafiqun` juga menangkap `munafiqin`) atau periksa kembali apakah lafadznya memang dari Al-Qur'an, bukan hadits atau doa. Kalau hasilnya terlalu banyak, tambahkan satu-dua kata lagi atau saring lewat chip surat di atas daftar.
+Detail build, arsitektur, deploy, dan catatan lisensi ada di folder `docs/`:
 
-Pencarian suara di Android/iOS/macOS mengandalkan layanan speech sistem (beberapa perangkat butuh koneksi internet). Di web tombol suara dimatikan karena dukungan bahasa Arab di Web Speech API masih belum konsisten antarbrowser.
+- [docs/architecture.md](docs/architecture.md) — alur pencarian, struktur SQLite, keputusan performa & offline web
+- [docs/development.md](docs/development.md) — perintah build, tes, dan hal-hal yang sering bikin nyangkut
+- [docs/deployment.md](docs/deployment.md) — Cloudflare Pages & GitHub Actions release
+- [docs/licensing.md](docs/licensing.md) — GPL-3.0, atribusi, dan catatan font `me_quran.ttf`
 
-## Dokumentasi teknis
+## Kredit & Lisensi
 
-- [docs/architecture.md](docs/architecture.md): cara kerja indeks, mesin pencari, performa UI/backend, dan mode offline web.
-- [docs/development.md](docs/development.md): setup lokal, perintah build, struktur proyek, dan pengujian.
-- [docs/deployment.md](docs/deployment.md): deploy Cloudflare Pages dan workflow rilis GitHub Actions.
-- [docs/licensing.md](docs/licensing.md): rincian lisensi GPL-3.0, atribusi, dan status aset bawaan.
+Port ini turunan dari [Lafzi Android](https://github.com/lafzi/lafzi-android) (Copyright © 2017–2019 proyek Lafzi, Alfat Saputra Harun, Muhammad Abrari, dkk.), berawal dari penelitian skripsi Ilmu Komputer IPB. Database dibangun dengan [lafzi-indexer](https://github.com/lafzi/lafzi-indexer) dari teks Al-Qur'an [Tanzil](https://tanzil.net).
 
-## Kredit & lisensi
-
-Proyek ini adalah port Flutter dari [Lafzi Android](https://github.com/lafzi/lafzi-android) (Copyright © 2017-2019 proyek Lafzi dan kontributornya, termasuk Alfat Saputra Harun dan Muhammad Abrari), yang berawal dari penelitian skripsi di Departemen Ilmu Komputer IPB. Database dan indeksnya dibangun dengan [lafzi-indexer](https://github.com/lafzi/lafzi-indexer) memakai teks Al-Qur'an dari [Tanzil](https://tanzil.net).
-
-Dilisensikan di bawah **GNU General Public License v3.0** ([LICENSE](LICENSE)). Detail perubahan dan catatan aset ada di [NOTICE](NOTICE) dan [docs/licensing.md](docs/licensing.md).
+Lisensi: **GPL-3.0** ([LICENSE](LICENSE) · [NOTICE](NOTICE)).
