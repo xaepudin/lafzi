@@ -19,11 +19,27 @@ abstract final class AppStrings {
       'Langkah $step dari $total';
 
   static const queryLessThan3 = 'Lafaz dicari minimal 3 karakter';
-  static const copied = 'Text disalin';
+  static const copied = 'Teks disalin';
+  static const salin = 'Salin';
   static const bagikan = 'Bagikan';
   static const back = 'Kembali';
   static const berikut = 'Berikut';
   static const sebelum = 'Sebelum';
+  static const vokalChip = 'Vokal';
+  static const terjemahanChip = 'Terjemahan';
+  static const cobaTanpaVokal = 'Coba tanpa huruf vokal';
+  static const pencarianTerakhir = 'Pencarian terakhir';
+  static const hapusRiwayat = 'Hapus';
+  static const contohPencarian = 'Coba cari';
+  static const ukuranHurufArab = 'Ukuran huruf Arab';
+  static const ukuranHurufKecil = 'Kecil';
+  static const ukuranHurufSedang = 'Sedang';
+  static const ukuranHurufBesar = 'Besar';
+  static const bagianPencarian = 'Pencarian & tampilan';
+  static const bagianInformasi = 'Bantuan & informasi';
+  static const temaKartu = 'Tema gambar';
+  static const sertakanTerjemahan = 'Sertakan terjemahan';
+  static const semuaSurat = 'Semua surat';
 
   static const searchHint = 'Cari lafadz, mis. bismillah';
   static const searchAction = 'Cari';
@@ -35,7 +51,7 @@ abstract final class AppStrings {
       'Ketik lafadz Al-Quran dalam huruf Latin, lalu tekan tombol cari.';
   static const onboardingVoiceTitle = 'Cari dengan suara';
   static const onboardingVoiceMessage =
-      'Ketuk ikon mikrofon di toolbar untuk mencari dengan suara.';
+      'Ketuk ikon mikrofon di kolom pencarian untuk mencari dengan suara.';
   static const onboardingExampleTitle = 'Contoh cepat';
   static const onboardingExampleMessage =
       'Ketuk salah satu contoh di daftar untuk langsung mencoba.';

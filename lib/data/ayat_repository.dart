@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show compute, kIsWeb;
+
 import '../models/ayat_quran.dart';
 import '../models/quran_text_hit.dart';
 import '../search/search_scoring.dart';
@@ -15,6 +17,12 @@ class AyatRepository {
 
   final AyatDb _db;
 
+  static const int _maxIndexCacheEntries = 300;
+  static const int _isolateDecodeThresholdChars = 16384;
+
+  final Map<String, Map<int, List<int>>?> _vocalIndexCache = {};
+  final Map<String, Map<int, List<int>>?> _nonVocalIndexCache = {};
+
   static const _columns = <String>[
     '_id',
     'surah_no',
@@ -25,21 +33,31 @@ class AyatRepository {
     'ayat_muqathaat',
   ];
 
-  Future<AyatQuran?> getAyat(int id, {bool isVocal = true}) async {
+  Future<AyatQuran?> getAyat(
+    int id, {
+    bool isVocal = true,
+    bool includeMapping = true,
+  }) async {
     final rows = await _db.select(
-      'SELECT ${_columnList(isVocal)} FROM ayat_quran WHERE _id = ? LIMIT 1',
+      'SELECT ${_columnList(isVocal, includeMapping: includeMapping)} '
+      'FROM ayat_quran WHERE _id = ? LIMIT 1',
       [id],
     );
     if (rows.isEmpty) {
       return null;
     }
-    return _readAyat(rows.first, isVocal: isVocal);
+    return _readAyat(
+      rows.first,
+      isVocal: isVocal,
+      includeMapping: includeMapping,
+    );
   }
 
   /// Loads a set of ayat in chunks, returning a map keyed by row id.
   Future<Map<int, AyatQuran>> getAyatMap(
     Iterable<int> ids, {
     bool isVocal = true,
+    bool includeMapping = true,
   }) async {
     final result = <int, AyatQuran>{};
     final unique = ids.toSet().toList(growable: false);
@@ -52,13 +70,84 @@ class AyatRepository {
       final chunk = unique.sublist(start, end);
       final placeholders = List.filled(chunk.length, '?').join(',');
       final rows = await _db.select(
-        'SELECT ${_columnList(isVocal)} FROM ayat_quran '
-        'WHERE _id IN ($placeholders)',
+        'SELECT ${_columnList(isVocal, includeMapping: includeMapping)} '
+        'FROM ayat_quran WHERE _id IN ($placeholders)',
         chunk,
       );
       for (final row in rows) {
-        final ayat = _readAyat(row, isVocal: isVocal);
+        final ayat = _readAyat(
+          row,
+          isVocal: isVocal,
+          includeMapping: includeMapping,
+        );
         result[ayat.id] = ayat;
+      }
+    }
+    return result;
+  }
+
+  /// Fetches posting lists for [terms] in a single batched query, decoding
+  /// large JSON batches off the UI isolate on native platforms and caching hot
+  /// terms in memory.
+  Future<Map<String, Map<int, List<int>>>> getIndexPosts(
+    Iterable<String> terms, {
+    required bool isVocal,
+  }) async {
+    final unique = terms.toSet().toList(growable: false);
+    if (unique.isEmpty) {
+      return const {};
+    }
+
+    final cache = isVocal ? _vocalIndexCache : _nonVocalIndexCache;
+    final missing = <String>[];
+    for (final term in unique) {
+      if (!cache.containsKey(term)) {
+        missing.add(term);
+      }
+    }
+
+    if (missing.isNotEmpty) {
+      final table = isVocal ? 'vocal_index' : 'nonvocal_index';
+      final rawPosts = <String, String>{};
+      var totalChars = 0;
+      const chunkSize = 400;
+
+      for (var start = 0; start < missing.length; start += chunkSize) {
+        final end = (start + chunkSize < missing.length)
+            ? start + chunkSize
+            : missing.length;
+        final chunk = missing.sublist(start, end);
+        final placeholders = List.filled(chunk.length, '?').join(',');
+        final rows = await _db.select(
+          'SELECT term, post FROM $table WHERE term IN ($placeholders)',
+          chunk,
+        );
+        for (final row in rows) {
+          final term = row['term'] as String?;
+          final post = row['post'] as String?;
+          if (term != null && post != null && post.isNotEmpty) {
+            rawPosts[term] = post;
+            totalChars += post.length;
+          }
+        }
+      }
+
+      final decoded = rawPosts.isEmpty
+          ? const <String, Map<int, List<int>>>{}
+          : (!kIsWeb && totalChars >= _isolateDecodeThresholdChars)
+          ? await compute(_decodePostBatch, rawPosts)
+          : _decodePostBatch(rawPosts);
+
+      for (final term in missing) {
+        _putCache(cache, term, decoded[term]);
+      }
+    }
+
+    final result = <String, Map<int, List<int>>>{};
+    for (final term in unique) {
+      final cached = _touchCache(cache, term);
+      if (cached != null) {
+        result[term] = cached;
       }
     }
     return result;
@@ -68,33 +157,36 @@ class AyatRepository {
     String term, {
     required bool isVocal,
   }) async {
-    final table = isVocal ? 'vocal_index' : 'nonvocal_index';
-    final rows = await _db.select(
-      'SELECT term, post FROM $table WHERE term = ? LIMIT 1',
-      [term],
-    );
-    if (rows.isEmpty) {
+    final posts = await getIndexPosts([term], isVocal: isVocal);
+    final post = posts[term];
+    if (post == null) {
       return null;
     }
-    final post = rows.first['post'] as String?;
-    if (post == null || post.isEmpty) {
-      return null;
-    }
-    final decoded = jsonDecode(post);
-    if (decoded is! Map) {
-      return null;
-    }
+    return {for (final entry in post.entries) entry.key.toString(): entry.value};
+  }
 
-    final result = <String, List<int>>{};
-    decoded.forEach((key, value) {
-      if (value is List) {
-        result[key.toString()] = [
-          for (final item in value)
-            if (item is num) item.toInt(),
-        ];
-      }
-    });
-    return result;
+  static Map<int, List<int>>? _touchCache(
+    Map<String, Map<int, List<int>>?> cache,
+    String key,
+  ) {
+    if (!cache.containsKey(key)) {
+      return null;
+    }
+    final value = cache.remove(key);
+    cache[key] = value;
+    return value;
+  }
+
+  static void _putCache(
+    Map<String, Map<int, List<int>>?> cache,
+    String key,
+    Map<int, List<int>>? value,
+  ) {
+    cache.remove(key);
+    cache[key] = value;
+    while (cache.length > _maxIndexCacheEntries) {
+      cache.remove(cache.keys.first);
+    }
   }
 
   /// Port of `QuranTextDao.searchArabic`.
@@ -156,11 +248,19 @@ WHERE text_reverse MATCH ?
   static String _mappingColumn(bool isVocal) =>
       isVocal ? 'vocal_mapping_position' : 'nonvocal_mapping_position';
 
-  static String _columnList(bool isVocal) =>
-      [..._columns, _mappingColumn(isVocal)].join(', ');
+  static String _columnList(bool isVocal, {bool includeMapping = true}) =>
+      includeMapping
+          ? [..._columns, _mappingColumn(isVocal)].join(', ')
+          : _columns.join(', ');
 
-  AyatQuran _readAyat(Map<String, Object?> row, {required bool isVocal}) {
-    final mapping = row[_mappingColumn(isVocal)] as String?;
+  AyatQuran _readAyat(
+    Map<String, Object?> row, {
+    required bool isVocal,
+    bool includeMapping = true,
+  }) {
+    final mapping = includeMapping
+        ? row[_mappingColumn(isVocal)] as String?
+        : null;
     return AyatQuran(
       id: _asInt(row['_id']),
       surahNo: _asInt(row['surah_no']),
@@ -169,7 +269,7 @@ WHERE text_reverse MATCH ?
       ayatArabic: _asString(row['ayat_arabic']),
       ayatIndonesian: _asString(row['ayat_indonesian']),
       ayatMuqathaat: _asString(row['ayat_muqathaat']),
-      mappingPositions: _parseMapping(mapping),
+      mappingPositions: includeMapping ? _parseMapping(mapping) : const [],
     );
   }
 
@@ -177,13 +277,28 @@ WHERE text_reverse MATCH ?
     if (mapping == null || mapping.isEmpty) {
       return const [];
     }
-    final parts = mapping.split(',');
     final result = <int>[];
-    for (final part in parts) {
-      final value = int.tryParse(part);
-      if (value != null) {
-        result.add(value);
+    var value = 0;
+    var hasDigits = false;
+    var negative = false;
+    for (var i = 0; i < mapping.length; i++) {
+      final code = mapping.codeUnitAt(i);
+      if (code >= 0x30 && code <= 0x39) {
+        value = value * 10 + (code - 0x30);
+        hasDigits = true;
+      } else if (code == 0x2D && !hasDigits) {
+        negative = true;
+      } else if (code == 0x2C) {
+        if (hasDigits) {
+          result.add(negative ? -value : value);
+        }
+        value = 0;
+        hasDigits = false;
+        negative = false;
       }
+    }
+    if (hasDigits) {
+      result.add(negative ? -value : value);
     }
     return result;
   }
@@ -288,4 +403,31 @@ WHERE text_reverse MATCH ?
   }
 
   static String _asString(Object? value) => value?.toString() ?? '';
+}
+
+/// Top-level JSON decoder for batched trigram posting lists so it can run on a
+/// background isolate via [compute].
+Map<String, Map<int, List<int>>> _decodePostBatch(
+  Map<String, String> rawPosts,
+) {
+  final results = <String, Map<int, List<int>>>{};
+  rawPosts.forEach((term, post) {
+    final decoded = jsonDecode(post);
+    if (decoded is! Map) {
+      return;
+    }
+    final parsed = <int, List<int>>{};
+    decoded.forEach((key, value) {
+      final ayatId = int.tryParse(key.toString());
+      if (ayatId == null || value is! List) {
+        return;
+      }
+      parsed[ayatId] = [
+        for (final item in value)
+          if (item is num) item.toInt(),
+      ];
+    });
+    results[term] = parsed;
+  });
+  return results;
 }

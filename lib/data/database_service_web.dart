@@ -66,13 +66,25 @@ class DatabaseService {
   Future<bool> needsInstall() async => _database == null;
 
   Future<AyatDb> _open() async {
-    final sqlite = _sqlite ??= await WasmSqlite3.loadFromUrlString(
-      DatabaseMetadata.wasmFile,
-    );
+    if (_sqlite == null && _fileSystem == null) {
+      // Fetch sqlite3.wasm and the bundled SQLite database in parallel so web
+      // startup avoids a serial network waterfall.
+      _downloadProgress.value = 0;
+      final (sqlite, bytes) = await (
+        WasmSqlite3.loadFromUrlString(DatabaseMetadata.wasmFile),
+        _downloadDatabase(),
+      ).wait;
+      _downloadProgress.value = 1;
+      _sqlite = sqlite;
+      _fileSystem = _registerFileSystem(sqlite, bytes);
+    } else {
+      final sqlite = _sqlite ??= await WasmSqlite3.loadFromUrlString(
+        DatabaseMetadata.wasmFile,
+      );
+      _fileSystem ??= await _mountDatabase(sqlite);
+    }
 
-    _fileSystem ??= await _mountDatabase(sqlite);
-
-    final db = sqlite.open(_dbPath, mode: OpenMode.readOnly);
+    final db = _sqlite!.open(_dbPath, mode: OpenMode.readOnly);
     final ayatDb = Sqlite3AyatDb(db);
     _database = ayatDb;
     return ayatDb;
@@ -82,7 +94,10 @@ class DatabaseService {
     _downloadProgress.value = 0;
     final bytes = await _downloadDatabase();
     _downloadProgress.value = 1;
+    return _registerFileSystem(sqlite, bytes);
+  }
 
+  InMemoryFileSystem _registerFileSystem(WasmSqlite3 sqlite, Uint8List bytes) {
     final fileSystem = InMemoryFileSystem();
     final file = fileSystem
         .xOpen(

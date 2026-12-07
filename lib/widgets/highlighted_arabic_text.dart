@@ -25,29 +25,39 @@ class HighlightedArabicText extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final style = ArabicTextStyle.of(context, fontSize: fontSize);
-    final highlightColor = context.lafziColors.highlight;
+    final overflow = maxLines == null
+        ? TextOverflow.clip
+        : TextOverflow.ellipsis;
 
-    final spans = <InlineSpan>[];
     if (highlights.isEmpty) {
-      spans.add(TextSpan(text: text));
-    } else {
-      final ranges = _mergedRanges(highlights, text.length);
-      var cursor = 0;
-      for (final range in ranges) {
-        if (range.start > cursor) {
-          spans.add(TextSpan(text: text.substring(cursor, range.start)));
-        }
-        spans.add(
-          TextSpan(
-            text: text.substring(range.start, range.end),
-            style: TextStyle(backgroundColor: highlightColor),
-          ),
-        );
-        cursor = range.end;
+      return Text(
+        text,
+        style: style,
+        textAlign: textAlign,
+        textDirection: TextDirection.rtl,
+        maxLines: maxLines,
+        overflow: overflow,
+      );
+    }
+
+    final highlightColor = context.lafziColors.highlight;
+    final ranges = _mergedRanges(highlights, text.length);
+    final spans = <InlineSpan>[];
+    var cursor = 0;
+    for (final range in ranges) {
+      if (range.start > cursor) {
+        spans.add(TextSpan(text: text.substring(cursor, range.start)));
       }
-      if (cursor < text.length) {
-        spans.add(TextSpan(text: text.substring(cursor)));
-      }
+      spans.add(
+        TextSpan(
+          text: text.substring(range.start, range.end),
+          style: TextStyle(backgroundColor: highlightColor),
+        ),
+      );
+      cursor = range.end;
+    }
+    if (cursor < text.length) {
+      spans.add(TextSpan(text: text.substring(cursor)));
     }
 
     return Text.rich(
@@ -55,7 +65,7 @@ class HighlightedArabicText extends StatelessWidget {
       textAlign: textAlign,
       textDirection: TextDirection.rtl,
       maxLines: maxLines,
-      overflow: maxLines == null ? TextOverflow.clip : TextOverflow.ellipsis,
+      overflow: overflow,
     );
   }
 
@@ -63,30 +73,23 @@ class HighlightedArabicText extends StatelessWidget {
     List<HighlightPosition> positions,
     int textLength,
   ) {
-    if (textLength == 0) {
+    if (textLength == 0 || positions.isEmpty) {
       return const [];
     }
+    final lastIndex = textLength - 1;
+    if (positions.length == 1) {
+      final hp = positions.first;
+      final start = (hp.start <= hp.end ? hp.start : hp.end).clamp(0, lastIndex);
+      final end = (hp.start <= hp.end ? hp.end : hp.start).clamp(0, lastIndex);
+      return [_Range(start, end + 1)];
+    }
+
     final normalized = <_Range>[];
     for (final hp in positions) {
-      var start = hp.start;
-      var end = hp.end;
-      if (start > end) {
-        final temp = start;
-        start = end;
-        end = temp;
-      }
-      if (start < 0) {
-        start = 0;
-      }
-      if (end < 0) {
-        end = 0;
-      }
-      if (start > textLength - 1) {
-        start = textLength - 1;
-      }
-      if (end > textLength - 1) {
-        end = textLength - 1;
-      }
+      final rawStart = hp.start <= hp.end ? hp.start : hp.end;
+      final rawEnd = hp.start <= hp.end ? hp.end : hp.start;
+      final start = rawStart.clamp(0, lastIndex);
+      final end = rawEnd.clamp(0, lastIndex);
       normalized.add(_Range(start, end + 1));
     }
     normalized.sort((a, b) => a.start.compareTo(b.start));

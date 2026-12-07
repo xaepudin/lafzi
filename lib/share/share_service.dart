@@ -1,5 +1,4 @@
-import 'dart:typed_data';
-
+import 'package:flutter/foundation.dart' show Uint8List, compute, kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:image/image.dart' as image_lib;
 import 'package:screenshot/screenshot.dart';
@@ -32,8 +31,15 @@ class ShareService {
   Future<void> shareImage({
     required BuildContext context,
     required AyatQuran ayat,
+    ShareCardStyle style = ShareCardStyle.paper,
+    bool showTranslation = true,
   }) async {
-    final jpeg = await _renderJpeg(context: context, ayat: ayat);
+    final jpeg = await _renderJpeg(
+      context: context,
+      ayat: ayat,
+      style: style,
+      showTranslation: showTranslation,
+    );
     final file = await shareImageFile(jpeg, name: _imageName());
 
     await SharePlus.instance.share(
@@ -43,23 +49,31 @@ class ShareService {
 
   /// Downloads the rendered image instead of opening the share sheet.
   ///
-  /// Only exposed by the web build, where the system share sheet may not offer
-  /// a save option.
   /// Returns false when the user cancels the native save dialog.
   Future<bool> saveImage({
     required BuildContext context,
     required AyatQuran ayat,
+    ShareCardStyle style = ShareCardStyle.paper,
+    bool showTranslation = true,
   }) async {
-    final jpeg = await _renderJpeg(context: context, ayat: ayat);
+    final jpeg = await _renderJpeg(
+      context: context,
+      ayat: ayat,
+      style: style,
+      showTranslation: showTranslation,
+    );
     return downloadImage(jpeg, name: _imageName());
   }
 
   Future<Uint8List> _renderJpeg({
     required BuildContext context,
     required AyatQuran ayat,
+    required ShareCardStyle style,
+    required bool showTranslation,
   }) async {
     final media = MediaQuery.of(context);
     final theme = Theme.of(context);
+    final cardWidth = media.size.width.clamp(320.0, 480.0);
     // Use the theme's body style rather than DefaultTextStyle.of(context):
     // the ambient default at the share entry point can be Flutter's error-box
     // style (monospace, yellow underline), which would leak into the image.
@@ -70,11 +84,6 @@ class ShareService {
           backgroundColor: null,
         );
 
-    // `captureFromWidget` clamps the off-screen render to the browser viewport,
-    // which crops long ayat. The long-widget variant measures the card first
-    // and captures it at its full height. Both passes must see the same theme,
-    // text style and MediaQuery, otherwise the measured height is a few pixels
-    // short and the last line of the translation is clipped.
     final card = Material(
       color: Colors.transparent,
       child: Theme(
@@ -83,7 +92,12 @@ class ShareService {
           style: defaultTextStyle,
           child: MediaQuery(
             data: media,
-            child: ShareImageCard(ayat: ayat, width: media.size.width),
+            child: ShareImageCard(
+              ayat: ayat,
+              width: cardWidth,
+              style: style,
+              showTranslation: showTranslation,
+            ),
           ),
         ),
       ),
@@ -92,16 +106,24 @@ class ShareService {
     final bytes = await ScreenshotController().captureFromLongWidget(
       card,
       context: context,
-      pixelRatio: media.devicePixelRatio,
+      pixelRatio: media.devicePixelRatio.clamp(1.0, 3.0),
       delay: const Duration(milliseconds: 120),
     );
 
-    final decoded = image_lib.decodePng(bytes);
-    if (decoded == null) {
-      throw const FormatException('Unable to decode the rendered image');
-    }
-    return Uint8List.fromList(image_lib.encodeJpg(decoded, quality: 90));
+    // Offload pure-Dart PNG decode + JPEG encode to a background isolate on
+    // native platforms so the progress dialog stays responsive.
+    return kIsWeb
+        ? _encodePngToJpeg(bytes)
+        : compute(_encodePngToJpeg, bytes);
   }
 
   String _imageName() => 'IMG_${DateTime.now().millisecondsSinceEpoch}.jpg';
+}
+
+Uint8List _encodePngToJpeg(Uint8List pngBytes) {
+  final decoded = image_lib.decodePng(pngBytes);
+  if (decoded == null) {
+    throw const FormatException('Unable to decode the rendered image');
+  }
+  return Uint8List.fromList(image_lib.encodeJpg(decoded, quality: 90));
 }
