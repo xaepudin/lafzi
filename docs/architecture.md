@@ -1,106 +1,93 @@
-# Arsitektur
+# Architecture
 
-Catatan teknis tentang cara kerja Lafzi. Untuk menyiapkan lingkungan build lihat
-[development.md](development.md).
+Lafzi ships a read-only ~15 MB SQLite database (`assets/databases/lafzi.sqlite`) built by [`lafzi-indexer`](https://github.com/lafzi/lafzi-indexer). There is no backend server; every search runs locally on device or in browser memory.
 
-## Database
+## Search Pipeline
 
-Database dihasilkan oleh proyek
-[`lafzi-indexer`](https://github.com/lafzi/lafzi-indexer): teks Tanzil diubah
-menjadi kode fonetis, diindeks, lalu diekspor ke SQLite.
+```
+Latin query
+  │
+  ▼
+QueryNormalizer ──► TrigramExtractor
+                          │
+                          ▼
+              AyatRepository.getIndexPosts()
+              ├─ LRU cache hit (300 terms/index)
+              └─ cache miss: single SQL `WHERE term IN (...)`
+                 └─ JSON decode (background isolate via compute() if ≥ 16 KB on native)
+                          │
+                          ▼
+              Accumulate matchedTrigramsCount per ayat
+                          │
+                          ▼
+              Threshold filter (0.9 → 0.8 → 0.7)   ◄── drops ~95–99% of candidates
+                          │
+                          ▼
+              LIS + reciprocalDiffAverage (survivors only)
+                          │
+                          ▼
+              Batched `ayat_quran` lookup + HighlightUtil mapping
+```
 
-`assets/databases/lafzi.sqlite` dibundel sebagai aset dan disalin ke direktori
-database aplikasi pada peluncuran pertama (atau saat versi aset berubah).
-Database dibuka secara read-only.
+```
+Arabic query
+  │
+  ▼
+Strip bidi controls & reverse tokens (> 2 chars)
+  │
+  ▼
+FTS4 `MATCH` on `quran_text` (offsets + matchinfo)
+  │
+  ▼
+Batched `ayat_quran` lookup (`includeMapping: false`) + HighlightUtil
+```
 
-Di web tidak ada penyalinan ke disk: aset diunduh, ditulis ke virtual file
-system SQLite di memori, lalu dibuka read-only. Splash menutupi proses ini dan
-database dimuat ulang pada setiap pemuatan halaman. Karena database bersifat
-statis dan read-only, tidak ada data pengguna yang perlu disimpan di browser
-selain pengaturan dan status panduan (`shared_preferences`).
+Latin search output (document order, scores, relevance percentages, and highlight ranges) is validated against the original Java/Android implementation in `test/search_engine_test.dart` and checked for parity between `sqflite` and `sqlite3` in `test/sqlite3_database_test.dart`.
 
-Tabel utama:
+## Database Schema
 
-| Tabel | Isi |
-| --- | --- |
-| `ayat_quran` | 6.236 ayat: nomor surat, nama surat, nomor ayat, teks Arab, terjemahan Indonesia |
-| `vocal_index` | Posting trigram untuk pencarian yang memperhitungkan huruf vokal |
-| `nonvocal_index` | Posting trigram untuk pencarian tanpa huruf vokal |
-| `quran_text` | Tabel FTS4 untuk pencarian teks Arab |
-| `quran_text_*` | Tabel bayangan FTS4 (`content`, `segments`, `segdir`, `docsize`, `stat`) |
+| Table | Rows | Purpose |
+| --- | ---: | --- |
+| `ayat_quran` | 6,236 | Surah metadata, Arabic text, Indonesian translation, muqathaat text, phonetic-to-Arabic mapping CSVs |
+| `vocal_index` | 2,191 | Trigram → JSON posting map (`{ayatId: [pos...]}`) with vowels |
+| `nonvocal_index` | 3,746 | Trigram → JSON posting map without vowels |
+| `quran_text` (+ FTS4 shadow tables) | 6,236 | Reversed Arabic text for FTS4 prefix `MATCH` |
 
-## Pencarian Latin
+Both native (`SqfliteAyatDb`) and web (`Sqlite3AyatDb`) implement the small `AyatDb` read-only interface so SQL and result parsing stay shared.
 
-Pencarian Latin menormalkan kueri, memecahnya menjadi trigram, mengambil posting
-dari `vocal_index`/`nonvocal_index`, lalu memeringkat dokumen dengan skor
-kecocokan trigram dan kedekatan posisi. `vocal_mapping_position` dan
-`nonvocal_mapping_position` memetakan posisi fonetis ke indeks karakter Arab,
-sama seperti versi Android, sehingga penanda hasil menunjuk karakter yang benar.
+## Key Design Decisions
 
-Persentase relevansi yang ditampilkan sama dengan persentase pada web Lafzi
-asli; misalnya `allahu samad` menghasilkan 100%, 79%, dan 47%.
+### Why LIS scoring runs *after* threshold filtering
+Common trigrams like `ALA` (67 KB JSON) or `AXA` (52 KB) match thousands of ayat. Earlier code computed `longestContiguousSubsequence` (copy + sort + scan) on every matched document before filtering by `matchedTrigramsCount`. Moving LIS after the `0.9 / 0.8 / 0.7` filter produces identical results while skipping ~95–99% of the sorting work.
 
-Implementasi Dart diuji terhadap keluaran referensi Java untuk banyak kueri:
-jumlah hasil, urutan dokumen, skor, dan rentang highlight identik.
+### Why trigram lookups are batched, cached, and decoded off the UI isolate
+Querying one trigram at a time caused 10–25 sequential platform-channel round-trips per search and re-decoded hot posting lists on every query. `AyatRepository.getIndexPosts()` fetches all missed terms in one `WHERE term IN (...)` query, keeps a 300-entry LRU cache per index (vocal / non-vocal), and offloads JSON batches ≥ 16 KB to `compute()` on native targets. `*_mapping_position` CSV strings are parsed in a single pass over code units instead of `split(',')`, and skipped entirely (`includeMapping: false`) on Arabic search and detail pages.
 
-## Pencarian Arab
+### Why Web loads SQLite into RAM in parallel instead of IndexedDB
+Writing a 15 MB static database into IndexedDB on first load is slow and brittle across browsers. Instead, `database_service_web.dart` fetches `web/sqlite3.wasm` and `lafzi.sqlite` concurrently (`Future.wait`) and mounts the bytes into `InMemoryFileSystem`. Offline persistence is handled at the HTTP cache layer by `web/sw.js`.
 
-Pencarian Arab memakai `MATCH` pada tabel FTS4, lalu memetakan offset hasil
-kembali ke teks ayat untuk penanda. Karena build `sqlite3` bawaan hanya memuat
-FTS5, `web/sqlite3.wasm` dibangun khusus dengan FTS3/FTS4 — lihat
-`tool/build_sqlite3_wasm.sh`.
+### Why `web/sqlite3.wasm` is custom-built
+The stock `sqlite3.wasm` from `package:sqlite3` enables FTS5 only, whereas `lafzi.sqlite` uses FTS4 (`quran_text`). `tool/build_sqlite3_wasm.sh` compiles SQLite with `SQLITE_ENABLE_FTS3` and `SQLITE_ENABLE_FTS4` (without `-flto` to avoid extra WASI imports).
 
-## Pencarian suara
+### Why Android uses `RecognizerIntent` instead of `speech_to_text`
+Many Samsung and Google Android devices omit Arabic from on-device `SpeechRecognizer` locale lists. Android therefore calls the system speech activity directly via `MethodChannel('com.xaepudin.lafzi/speech')` in `MainActivity.kt`, matching the original app. iOS and macOS use `speech_to_text` (picking the first supported `ar-*` locale), while Web hides voice search (`PlatformCapabilities.voiceSearch`) due to inconsistent Web Speech API Arabic support.
 
-- **Android** memakai `RecognizerIntent` sistem (jalur yang sama dengan versi
-  Java), lewat method channel `com.xaepudin.lafzi/speech` di `MainActivity.kt`.
-- **iOS dan macOS** memakai paket `speech_to_text` dengan locale Arab pertama
-  yang didukung perangkat (`ar-AE`, `ar-SA`, `ar-EG`, lalu locale `ar*`
-  lainnya).
-- **Web** tidak menampilkan tombol suara. Implementasinya tetap ada di balik
-  `PlatformCapabilities.voiceSearch`, tetapi `speech_to_text` memakai Web Speech
-  API yang dukungan locale Arab-nya tidak konsisten antarperamban. Bila nanti
-  diaktifkan lagi, halaman harus disajikan lewat HTTPS atau `localhost`, dan
-  panduan/bantuan akan otomatis menampilkan langkah suara kembali.
+### Why we overrode Material 3's default splashes and page transitions
+On Web (CanvasKit) and mid-range Android GPUs, two Material 3 defaults caused visible jank during taps and navigation:
+- `InkSparkle.splashFactory` runs a custom GLSL turbulence shader on every tap → replaced with `InkRipple.splashFactory`.
+- `ZoomPageTransitionsBuilder` animates opacity on both routes simultaneously, triggering full-screen `saveLayer` passes per frame → replaced with a pure-GPU slide transition (`_SlidePageTransitionsBuilder` on Android/desktop/web, `CupertinoPageTransitionsBuilder` on iOS/macOS).
 
-Aplikasi meminta izin mikrofon dan pengenalan suara. Selama sesi berjalan,
-banner "Mendengarkan…" tampil di atas kolom pencarian dan dapat diketuk untuk
-berhenti. Jika sesi gagal, aplikasi membedakan izin ditolak, layanan tidak
-tersedia, dan mikrofon gagal, lalu menampilkan pesan yang sesuai.
+Additional UI optimizations:
+- `HomeScreen` only triggers `setState` when empty/non-empty or Arabic-font state flips (not on every keystroke/cursor move), drops `PopupMenuButton` in favor of direct AppBar icons, sets `ScrollCacheExtent.pixels(600)` on results, and avoids `Clip.antiAlias` on `AyatCard`.
+- `AyatDetailScreen` takes the preloaded `AyatQuran` from search results for instant first-frame rendering and defers neighbor prefetching until the route transition completes.
+- `OnboardingOverlay` cuts its spotlight using `PathFillType.evenOdd` inside a `RepaintBoundary` and repaints only the pulsing stroke via `CustomPainter(repaint:)` (zero `canvas.saveLayer`).
+- `ShareService` offloads pure-Dart PNG→JPEG conversion to `compute()` on native targets; both search cards and detail pages open the same scrollable `showShareAyatSheet`.
 
-Pengenalan suara Apple memerlukan koneksi internet kecuali perangkat mendukung
-pengenalan luring. Di Simulator iOS, audio input harus aktif (I/O → Audio Input)
-dan Simulator harus diizinkan memakai mikrofon Mac; tanpa itu sesi berhenti
-dengan pesan gagal, bukan hasil kosong.
+### Offline Web Caching (`web/sw.js`)
+Flutter's built-in service worker is disabled (`serviceWorkerSettings: null` in `web/flutter_bootstrap.js`) so `web/sw.js` owns the scope cleanly. `web/index.html` waits for the worker to control the page (4s fallback) so even the first visit populates the cache (~25 MB total: ~15 MB database + CanvasKit + app bundle). Cache invalidation checks `ETag` / `Last-Modified` via `HEAD` on `main.dart.js` and `lafzi.sqlite`.
 
-## Mode luring (web)
-
-`web/sw.js` adalah service worker sendiri, terpisah dari
-`flutter_service_worker.js` bawaan Flutter (yang hanya mencabut registrasi
-lama). `web/flutter_bootstrap.js` mematikan pendaftaran service worker Flutter
-agar keduanya tidak berebut satu scope yang sama.
-
-- Saat instalasi, service worker menyimpan kerangka aplikasi (HTML, bootstrap,
-  manifest, ikon). Berkas lain disimpan saat halaman yang sudah dikendalikan
-  memintanya, jadi tidak ada daftar aset yang perlu disinkronkan dengan hasil
-  build.
-- `index.html` baru memuat Flutter setelah service worker mengendalikan
-  halaman, sehingga kunjungan pertama pun sudah mengisi cache. Dengan begitu
-  aplikasi bisa dibuka luring setelah sekali dibuka saat daring.
-- Database (16 MB) disimpan di cache terpisah. Perubahan deploy dideteksi lewat
-  ETag `main.dart.js` (kerangka diambil ulang) dan ETag `lafzi.sqlite`
-  (database diambil ulang), jadi tidak perlu menaikkan versi cache manual.
-- Ukuran cache setelah sekali kunjungan sekitar 25 MB (16 MB database, sisanya
-  CanvasKit dan kode aplikasi).
-- Bila service worker gagal dipasang, halaman tetap memuat aplikasi seperti
-  biasa setelah 4 detik; mode luring saja yang tidak aktif.
-- Service worker butuh HTTPS (atau `localhost`); Cloudflare Pages sudah
-  memenuhinya.
-
-## Berbagi dan unduh gambar
-
-Berbagi memakai Web Share API di web (di macOS Chrome/Safari tampil sebagai
-lembar berbagi sistem), dan tombol "Unduh gambar" mengunduh JPEG langsung karena
-lembar sistem tidak selalu menyediakan opsi simpan. Di Android/iOS tombol yang
-sama membuka dialog simpan sistem, sedangkan di macOS file masuk ke folder
-Downloads.
+### Local State
+Persisted in `SharedPreferences`:
+- `SettingsController`: vocal matching, translation visibility, similarity display, Arabic font size (`22`–`32`)
+- `RecentSearchesStore`: last 6 queries (case-insensitive dedupe)
+- `OnboardingStore`: first-run guide flag

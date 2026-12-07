@@ -1,113 +1,55 @@
-# Deployment
+# Deployment & Releases
 
-Lafzi web disajikan lewat Cloudflare Pages, dan artefak Android/iOS/macOS
-dibangun oleh GitHub Actions. Dokumen ini menjelaskan alur tersebut.
+## CI / CD Workflows
 
-## Cloudflare Pages
+All workflows live in `.github/workflows/` and pin Flutter `3.47.7`:
 
-| Item | Nilai |
-| --- | --- |
-| Proyek | `lafzi` |
-| URL | <https://lafzi.pages.dev> |
-| Production branch | `main` |
-| Perintah build | `flutter build web --release --no-web-resources-cdn` |
-| Direktori keluaran | `build/web` |
+- `ci.yml` — runs `flutter analyze` and `flutter test` on PRs and pushes to `main`.
+- `web.yml` — on pushes to `main` touching app/web/asset files, builds `flutter build web --release --no-web-resources-cdn` and deploys `build/web` to Cloudflare Pages (`lafzi` / <https://lafzi.pages.dev>).
+- `release.yml` — on `v*` tags (or manual dispatch), builds split Android APKs, Android AAB, macOS DMG, and unsigned iOS IPA, then publishes a GitHub Release on tag pushes.
 
-Flag `--no-web-resources-cdn` wajib dipakai, karena CanvasKit dan font harus
-disajikan dari origin sendiri agar bisa di-cache service worker. Lihat
-[architecture.md](architecture.md#mode-luring-web).
+## Cloudflare Pages Setup
 
-Pengaturan proyek yang perlu dijaga:
+- Project name: `lafzi`
+- Production branch: `main` (must stay `main`, otherwise `wrangler pages deploy` publishes a preview instead of updating `lafzi.pages.dev`)
+- Not Found handling: `404-page` (serves `web/404.html` instead of returning `index.html` with HTTP 200)
 
-- **Production branch** harus `main`. Kalau tidak, `wrangler pages deploy` akan
-  membuat *preview* deployment dan `lafzi.pages.dev` tetap menyajikan versi lama.
-- **Not Found handling** = `404-page`, memakai `web/404.html`. Tanpa ini,
-  Cloudflare menyajikan `index.html` dengan status 200 untuk semua alamat yang
-  tidak ada.
-- `.wasm` harus dikirim sebagai `application/wasm`; Cloudflare Pages sudah
-  melakukannya secara otomatis.
-
-Deploy manual (biasanya tidak perlu, karena workflow sudah melakukannya):
-
+Manual web deploy if needed:
 ```bash
 flutter build web --release --no-web-resources-cdn
 npx wrangler pages deploy build/web --project-name lafzi
 ```
 
-## GitHub Actions
+## GitHub Secrets
 
-Tiga workflow, semuanya memakai Flutter 3.47.7:
+Required for web deploy:
+- `CLOUDFLARE_API_TOKEN` (`Account → Cloudflare Pages → Edit`)
+- `CLOUDFLARE_ACCOUNT_ID`
 
-| Workflow | Pemicu | Yang dilakukan |
-| --- | --- | --- |
-| `.github/workflows/ci.yml` | push ke `main`, pull request | `flutter analyze` dan `flutter test` |
-| `.github/workflows/web.yml` | push ke `main` yang menyentuh `lib/`, `web/`, `assets/`, `pubspec.*` | analyze, test, build web, deploy ke Cloudflare Pages |
-| `.github/workflows/release.yml` | tag `v*` atau manual | APK per-ABI, AAB, DMG macOS, IPA iOS (unsigned); pada tag juga membuat GitHub Release |
-
-Repositori privat memakai kuota menit Actions (macOS dihitung 10x); repositori
-publik tidak memakai kuota.
-
-## Secret yang diperlukan
-
-Untuk deploy web (wajib):
-
-- `CLOUDFLARE_API_TOKEN` — token dengan izin **Cloudflare Pages: Edit**
-  (My Profile → API Tokens → Create Token, atau custom dengan
-  `Account → Cloudflare Pages → Edit`).
-- `CLOUDFLARE_ACCOUNT_ID` — terlihat di dashboard Cloudflare atau dari
-  `npx wrangler whoami`.
-
-Untuk APK/AAB yang bisa diunggah ke Play (opsional; tanpa ini artefak
-ditandatangani debug key dan ditolak Play):
-
-- `ANDROID_KEYSTORE_BASE64` — isi `upload-keystore.jks` dalam base64:
-  `base64 -i upload-keystore.jks | pbcopy`
+Optional for signed Android releases (otherwise APKs/AAB use the debug key and cannot be uploaded to Play):
+- `ANDROID_KEYSTORE_BASE64` (`base64 -i upload-keystore.jks | pbcopy`)
 - `ANDROID_KEYSTORE_PASSWORD`
 - `ANDROID_KEY_ALIAS`
 - `ANDROID_KEY_PASSWORD`
 
-Membuat keystore upload (simpan di tempat aman, jangan di repositori):
-
+Generate a new PKCS12 upload keystore (store outside git; `keyPassword` must match `storePassword` on modern JDKs):
 ```bash
 keytool -genkeypair -v -keystore upload-keystore.jks \
   -keyalg RSA -keysize 4096 -validity 10000 -alias upload
 ```
 
-JDK modern membuat keystore PKCS12, sehingga `keyPassword` harus sama dengan
-`storePassword`. Lihat [development.md](development.md#android) untuk memakai
-keystore tersebut saat build lokal.
+## Cutting a Release
 
-## Merilis
+Bump `version` in `pubspec.yaml`, commit to `main`, then push a tag:
 
 ```bash
-# naikkan version di pubspec.yaml (mis. 2.2.1+18), commit, lalu:
-git tag v2.2.1
+git tag v2.2.3
 git push origin main --tags
 ```
 
-Hanya **tag** yang memicu workflow rilis secara otomatis; push biasa ke `main`
-tidak. Menjalankan manual dari tab Actions tetap menghasilkan artefak, tetapi
-tanpa GitHub Release, sehingga tiap artefak diunduh sebagai zip.
+Published assets per release:
+- `lafzi-<ver>-arm64-v8a.apk`, `lafzi-<ver>-armeabi-v7a.apk`, `lafzi-<ver>-x86_64.apk`, `lafzi-<ver>.aab`
+- `Lafzi-<ver>.dmg` (ad-hoc signed, not notarized)
+- `Lafzi-<ver>-unsigned.ipa` (requires re-signing via sideloading tools)
 
-Pada tag, job `publish` membuat GitHub Release dengan setiap berkas sebagai aset
-terpisah, jadi APK per arsitektur bisa diunduh langsung:
-
-| Berkas | Untuk |
-| --- | --- |
-| `lafzi-<versi>-arm64-v8a.apk` | HP Android modern |
-| `lafzi-<versi>-armeabi-v7a.apk` | Perangkat lama 32-bit |
-| `lafzi-<versi>-x86_64.apk` | Emulator |
-| `lafzi-<versi>.aab` | Unggahan Play Store |
-| `Lafzi-<versi>.dmg` | macOS |
-| `Lafzi-<versi>-unsigned.ipa` | iOS (perlu ditandatangani ulang) |
-
-Catatan tentang artefak:
-
-- **IPA bersifat unsigned.** Bisa dipasang lewat alat sideloading yang
-  menandatangani ulang, tetapi unggahan App Store memerlukan sertifikat dan
-  provisioning profile dari akun Apple Developer.
-- **DMG macOS ditandatangani ad-hoc dan belum dinotarisasi.** Pengguna perlu
-  membukanya lewat System Settings → Privacy & Security. Notarisasi memerlukan
-  akun Apple Developer.
-- Job `publish` bergantung pada ketiga job build; jika salah satu gagal, GitHub
-  Release tidak dibuat.
+The `publish` job waits for all three platform jobs; if any fails, no GitHub Release is created.

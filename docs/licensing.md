@@ -1,70 +1,23 @@
-# Lisensi dan atribusi
+# Licensing & Attribution
 
-## Lisensi proyek
+> **Before public / store redistribution:** `assets/fonts/me_quran.ttf` ("Me Quran", © 2005 Meor Ridzuan) is licensed *"Free for non commercial use"*, which is **not GPL-3.0 compatible**. Replace it with an OFL-licensed Arabic font (e.g., Amiri, Scheherazade New, or KFGQPC Uthmanic Hafs) before strict GPL-compliant public distribution.
 
-Lafzi dilisensikan di bawah **GNU General Public License v3.0** (GPL-3.0). Teks
-lengkap ada di [`LICENSE`](../LICENSE).
+## Project License
 
-## Karya asal
+This repository is licensed under **GNU General Public License v3.0 (GPL-3.0)** — see [`LICENSE`](../LICENSE) and [`NOTICE`](../NOTICE).
 
-Versi Flutter ini adalah **port (karya turunan) dari Lafzi Android**:
+Anyone receiving compiled binaries (APK, AAB, IPA, DMG, or web build) must be given access to the corresponding source code at <https://github.com/xaepudin/lafzi> (shown in the in-app **Tentang Lafzi** screen and distribution pages). Derivative works must stay GPL-3.0.
 
-- Nama: Lafzi Android — <https://github.com/lafzi/lafzi-android>
-- Hak cipta: Copyright (C) 2017–2019 proyek Lafzi dan para kontributornya,
-  termasuk Alfat Saputra Harun dan Muhammad Abrari.
-- Lisensi: GPL-3.0 (sama dengan proyek ini).
-- Lafzi Android sendiri didasarkan pada hasil penelitian skripsi Departemen
-  Ilmu Komputer, Fakultas MIPA, Institut Pertanian Bogor.
+## Upstream & Attribution
 
-Aplikasi ini bukan aplikasi asli, dan para penulis asli tidak bertanggung jawab
-atas perubahan yang dibuat di sini. Rincian perubahan ada di [`NOTICE`](../NOTICE).
+- **Upstream:** [Lafzi Android](https://github.com/lafzi/lafzi-android), Copyright © 2017–2019 the Lafzi project and contributors (including Alfat Saputra Harun and Muhammad Abrari), GPL-3.0. Originally based on undergraduate research at the Department of Computer Science, IPB University.
+- **This port:** [xaepudin/lafzi](https://github.com/xaepudin/lafzi) (<https://lafzi.pages.dev>), Copyright © 2026 Asep Saepudin. Rewritten in Dart/Flutter with iOS, macOS, and WebAssembly web targets. This is not the original app, and the upstream authors are not responsible for changes here.
 
-## Sumber data
+## Bundled Third-Party Assets
 
-Basis data `lafzi.sqlite` dibangun dengan
-[`lafzi/lafzi-indexer`](https://github.com/lafzi/lafzi-indexer) — proyek PHP yang
-mengubah teks Al-Qur'an menjadi kode fonetis, mengindeksnya, lalu mengekspor ke
-SQLite. Repositori itu menyatakan GPL-3.0 di README-nya, meskipun tidak memuat
-berkas LICENSE tersendiri. Proyek tersebut mengolah dua sumber:
-
-- **Teks Al-Qur'an (rasm Utsmani)** dari [tanzil.net](https://tanzil.net), yang
-  memiliki ketentuan penggunaan tersendiri; cantumkan atribusi Tanzil bila
-  mendistribusikan ulang teksnya.
-- **Terjemahan Indonesia** dari `data/trans-indonesian.txt` di repositori yang
-  sama. Isinya sesuai terjemahan Kementerian Agama; berkas tersebut tidak
-  memuat keterangan lisensi, jadi sumber dan ketentuannya perlu dipastikan
-  sebelum distribusi ulang.
-
-## Karya turunan
-
-- Nama: Lafzi — <https://github.com/xaepudin/lafzi>
-- Versi web: <https://lafzi.pages.dev>
-- Hak cipta: Copyright (C) 2026 Asep Saepudin.
-- Perubahan (Oktober 2026): ditulis ulang dari Java/Android ke Dart/Flutter,
-  ditambah target iOS/macOS/web, logika pencarian dan pemeringkatan
-  diimplementasikan ulang di Dart dan diuji terhadap implementasi Java asli,
-  akses SQLite ditulis ulang, serta UI, pengaturan, panduan awal, berbagi
-  gambar, dan pencarian suara di iOS/macOS dibuat baru.
-
-## Kewajiban saat mendistribusikan
-
-Siapa pun yang menerima versi biner aplikasi ini berhak mendapatkan source
-code-nya. Jika Anda membagikan APK/IPA/build web, sertakan tautan ke
-<https://github.com/xaepudin/lafzi> (atau tawarkan source code-nya) di deskripsi
-toko aplikasi maupun di layar **Tentang** di dalam aplikasi.
-
-Source code tidak boleh dilisensikan ulang dengan lisensi yang lebih ketat:
-karya turunan GPL-3.0 harus tetap GPL-3.0.
-
-## Aset pihak ketiga
-
-Aset berikut dibundel dari proyek asal dan memiliki ketentuan masing-masing:
-
-| Aset | Keterangan |
-| --- | --- |
-| `assets/databases/lafzi.sqlite` | Dibangun dengan `lafzi-indexer` (GPL-3.0) dari teks Tanzil dan terjemahan Indonesia; lihat [Sumber data](#sumber-data). |
-| `assets/fonts/me_quran.ttf` | "Me Quran" oleh Meor Ridzuan: *"Typeface and data © 2005, Meor Ridzuan. Free for non commercial use."* Lisensi ini tidak kompatibel dengan GPL-3.0 dan membatasi distribusi, sehingga font ini perlu diganti — misalnya dengan font berlisensi OFL seperti Amiri, Scheherazade New, atau KFGQPC Uthmanic Hafs — sebelum distribusi publik. |
-| `assets/images/logo_lafzi_small.png`, `assets/images/app_icon.png` | Logo dan ikon dari proyek Lafzi Android. |
-| `assets/images/github_mark.png` | Logo GitHub (Octocat), merek dagang GitHub, Inc., dipakai untuk menautkan ke repositori sumber. |
-
-Untuk detail perubahan dan atribusi lengkap lihat [`NOTICE`](../NOTICE).
+- `assets/databases/lafzi.sqlite` — built using [`lafzi/lafzi-indexer`](https://github.com/lafzi/lafzi-indexer) (README declares GPL-3.0, no standalone `LICENSE` file) from:
+  - Uthmani Quran text from [tanzil.net](https://tanzil.net) (requires Tanzil attribution on redistribution).
+  - Indonesian translation from `data/trans-indonesian.txt` in `lafzi-indexer` (matches Kemenag translation; the upstream file carries no explicit license header, so verify redistribution terms before commercial/store release).
+- `assets/fonts/me_quran.ttf` — Me Quran font (see warning above).
+- `assets/images/app_icon.png`, `assets/images/logo_lafzi_small.png` — logo artwork from Lafzi Android.
+- `assets/images/github_mark.png` — GitHub Octocat trademark (GitHub, Inc.).
