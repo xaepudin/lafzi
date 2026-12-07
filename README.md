@@ -1,23 +1,23 @@
 # Lafzi
 
-Port Flutter dari [Lafzi Android](https://github.com/lafzi/lafzi-android) buat nyari ayat Al-Qur'an lewat pelafalan bahasa Indonesia (mis. `allahu samad`, `yabunayya`) atau teks Arab langsung — jalan di Android, iOS, macOS, dan web.
+Flutter port of [Lafzi Android](https://github.com/lafzi/lafzi-android) for searching Quranic verses by Indonesian phonetic pronunciation (e.g. `allahu samad`, `yabunayya`) or Arabic text — running on Android, iOS, macOS, and web.
 
-Coba langsung di browser: **<https://lafzi.pages.dev>** (bisa jalan offline setelah dibuka sekali).
+Try it in your browser: **<https://lafzi.pages.dev>** (works offline after the first visit).
 
 <p align="center">
-  <img src="docs/screenshots/home.png" alt="Beranda" width="23%" />
-  <img src="docs/screenshots/results.png" alt="Hasil pencarian" width="23%" />
-  <img src="docs/screenshots/detail.png" alt="Detail ayat" width="23%" />
-  <img src="docs/screenshots/share.png" alt="Bagikan gambar ayat" width="23%" />
+  <img src="docs/screenshots/home.png" alt="Home screen" width="23%" />
+  <img src="docs/screenshots/results.png" alt="Search results" width="23%" />
+  <img src="docs/screenshots/detail.png" alt="Ayat detail" width="23%" />
+  <img src="docs/screenshots/share.png" alt="Share image sheet" width="23%" />
 </p>
 
-## Pasang / Unduh
+## Download / Try
 
-- **Web:** buka <https://lafzi.pages.dev>. Semua pencarian diproses lokal di browser pakai SQLite WebAssembly.
-- **Android:** ambil APK di [Releases](https://github.com/xaepudin/lafzi/releases) (`arm64-v8a` buat HP modern, `armeabi-v7a` buat HP lama). Package ID-nya beda dari Lafzi Android lama, jadi bisa dipasang bareng.
-- **iOS & macOS:** tersedia `.ipa` (unsigned, perlu sideload/resign) dan `.dmg` (belum dinotarisasi) di [Releases](https://github.com/xaepudin/lafzi/releases).
+- **Web:** open <https://lafzi.pages.dev>. All searches run locally in the browser using SQLite WebAssembly.
+- **Android:** grab an APK from [Releases](https://github.com/xaepudin/lafzi/releases) (`arm64-v8a` for modern phones, `armeabi-v7a` for older 32-bit devices). Uses a separate package ID (`com.xaepudin.lafzi`), so it can be installed alongside the original Lafzi Android app.
+- **iOS & macOS:** unsigned `.ipa` (for sideloading/re-signing) and ad-hoc signed `.dmg` are available under [Releases](https://github.com/xaepudin/lafzi/releases).
 
-## Jalanin lokal
+## Run Locally
 
 ```bash
 flutter pub get
@@ -25,15 +25,15 @@ flutter run
 flutter test
 ```
 
-Detail build, arsitektur, deploy, dan catatan lisensi ada di folder `docs/`:
+Technical docs live in `docs/`:
 
-- [docs/architecture.md](docs/architecture.md) — alur pencarian, struktur SQLite, keputusan performa & offline web
-- [docs/development.md](docs/development.md) — perintah build, tes, dan hal-hal yang sering bikin nyangkut
-- [docs/deployment.md](docs/deployment.md) — Cloudflare Pages & GitHub Actions release
-- [docs/licensing.md](docs/licensing.md) — GPL-3.0, atribusi, dan catatan font `me_quran.ttf`
+- [docs/architecture.md](docs/architecture.md) — search pipeline, SQLite schema, performance decisions, offline web caching
+- [docs/development.md](docs/development.md) — build commands, tests, and platform gotchas
+- [docs/deployment.md](docs/deployment.md) — Cloudflare Pages & GitHub Actions release pipeline
+- [docs/licensing.md](docs/licensing.md) — GPL-3.0 obligations, attributions, and `me_quran.ttf` note
 
-## Kredit & Lisensi
+## Credits & License
 
-Port ini turunan dari [Lafzi Android](https://github.com/lafzi/lafzi-android) (Copyright © 2017–2019 proyek Lafzi, Alfat Saputra Harun, Muhammad Abrari, dkk.), berawal dari penelitian skripsi Ilmu Komputer IPB. Database dibangun dengan [lafzi-indexer](https://github.com/lafzi/lafzi-indexer) dari teks Al-Qur'an [Tanzil](https://tanzil.net).
+Derived from [Lafzi Android](https://github.com/lafzi/lafzi-android) (Copyright © 2017–2019 the Lafzi project, Alfat Saputra Harun, Muhammad Abrari, and contributors), originally based on undergraduate research at the Department of Computer Science, IPB University. The search database is built with [lafzi-indexer](https://github.com/lafzi/lafzi-indexer) using Quran text from [Tanzil](https://tanzil.net).
 
-Lisensi: **GPL-3.0** ([LICENSE](LICENSE) · [NOTICE](NOTICE)).
+Licensed under **GPL-3.0** ([LICENSE](LICENSE) · [NOTICE](NOTICE)).
