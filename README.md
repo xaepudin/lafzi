@@ -1,97 +1,45 @@
 # Lafzi
 
-Lafzi membantu Anda menemukan ayat Al-Qur'an hanya dengan mengetikkan lafadz
-seperti yang Anda dengar atau ucapkan — misalnya `allahu samad` — tanpa perlu
-bisa menulis huruf Arab. Tersedia untuk Android, iOS, macOS, dan web.
+Cari ayat Al-Qur'an lewat pelafalan bahasa Indonesia, tanpa harus bisa menulis huruf Arab. Ketik saja seperti yang terdengar (misalnya `allahu samad` atau `yabunayya`), atau tempel teks Arab langsung.
 
-**Coba sekarang:** <https://lafzi.pages.dev>
+Versi web bisa langsung dicoba di <https://lafzi.pages.dev> dan tetap jalan offline setelah dibuka sekali.
 
-## Fitur
+<p align="center">
+  <img src="docs/screenshots/home.png" alt="Beranda Lafzi" width="23%" />
+  <img src="docs/screenshots/results.png" alt="Hasil pencarian Lafzi" width="23%" />
+  <img src="docs/screenshots/detail.png" alt="Detail ayat Lafzi" width="23%" />
+  <img src="docs/screenshots/share.png" alt="Bagikan gambar ayat" width="23%" />
+</p>
 
-- **Cari dengan ejaan Latin.** Ketik lafadz sesuai pelafalan bahasa Indonesia;
-  ejaan Arab yang tepat tidak diperlukan.
-- **Cari dengan teks Arab.** Tempel atau ketik ayat dalam huruf Arab.
-- **Cari dengan suara.** Ucapkan lafadz yang dicari (Android, iOS, macOS).
-- **Terjemahan Indonesia** pada setiap hasil.
-- **Sorotan kuning** pada bagian ayat yang cocok dengan pencarian.
-- **Halaman detail** untuk seluruh 6.236 ayat, dengan tombol Sebelum/Berikut.
-- **Bagikan** ayat sebagai teks atau gambar.
-- **Contoh pencarian** yang bergantian di halaman awal, untuk inspirasi.
-- **Panduan awal** yang menunjukkan kolom pencarian, tombol suara, dan daftar
-  contoh; bisa diputar ulang dari menu.
-- **Pengaturan**: perhitungkan huruf vokal, tampilkan terjemahan, dan tampilkan
-  tingkat kesamaan pada hasil.
-- **Tema terang dan gelap** dengan palet hijau khas Lafzi.
-- **Bisa dipakai tanpa internet** di web, setelah halaman dibuka sekali.
+## Yang bisa dilakukan
 
-## Cara mencari
+- Cari dengan ejaan Latin sesuai pelafalan Indonesia, teks Arab, atau suara (Android, iOS, macOS).
+- Filter hasil langsung dari daftar: aktif/nonaktifkan pencocokan vokal, sembunyikan terjemahan, atau saring per surat kalau hasilnya banyak.
+- Simpan riwayat pencarian terakhir secara lokal.
+- Buka ayat lengkap dan geser ke ayat sebelum/sesudahnya, lengkap dengan pengaturan ukuran huruf Arab (`Kecil`, `Sedang`, `Besar`).
+- Salin atau bagikan ayat langsung dari hasil pencarian maupun halaman detail, dalam bentuk teks atau gambar (pilihan tema Kertas, Zamrud, dan Gelap).
+- Tema terang dan gelap mengikuti sistem.
 
-1. Ketik lafadz pada kolom di bawah, misalnya `bismillah`, `allahu samad`, atau
-   `yabunayya`.
-2. Tekan tombol cari. Hasil diurutkan dari yang paling cocok; bagian yang cocok
-   ditandai kuning.
-3. Ketuk salah satu hasil untuk membuka halaman ayat, lalu gunakan tombol
-   Sebelum/Berikut atau bagikan ayatnya.
+## Cara pakai & unduh
 
-Ingin mencari dengan suara? Ketuk ikon mikrofon di kanan atas, lalu ucapkan
-lafadz yang dicari. Fitur ini belum tersedia di web.
+- **Web:** buka <https://lafzi.pages.dev>. Semua pencarian jalan lokal di browser tanpa server.
+- **Android:** unduh APK dari [Releases](https://github.com/xaepudin/lafzi/releases) (`arm64-v8a` untuk HP modern, `armeabi-v7a` untuk perangkat lama). ID paketnya beda dengan Lafzi Android asli, jadi bisa dipasang berbarengan.
+- **iOS:** tersedia `Lafzi-*-unsigned.ipa` di Releases (perlu ditandatangani ulang lewat alat sideloading).
+- **macOS:** tersedia `Lafzi-*.dmg` di Releases (belum dinotarisasi; izinkan dari System Settings > Privacy & Security saat pertama buka).
 
-## Di mana Lafzi bisa dipakai
+Kalau hasil pencarian kosong, coba ketuk **Coba tanpa huruf vokal** (misalnya supaya `munafiqun` juga menangkap `munafiqin`) atau periksa kembali apakah lafadznya memang dari Al-Qur'an, bukan hadits atau doa. Kalau hasilnya terlalu banyak, tambahkan satu-dua kata lagi atau saring lewat chip surat di atas daftar.
 
-| Platform | Cara mendapatkan | Catatan |
-| --- | --- | --- |
-| **Web** | <https://lafzi.pages.dev> | Tidak perlu memasang apa pun; bisa dibuka luring setelah sekali dibuka |
-| **Android** | Unduh APK dari halaman [Releases](https://github.com/xaepudin/lafzi/releases) | Pilih APK sesuai perangkat: `arm64-v8a` untuk HP modern, `armeabi-v7a` untuk perangkat lama |
-| **iOS** | `Lafzi-*-unsigned.ipa` dari Releases | Berkas ini belum ditandatangani, jadi perlu dipasang lewat aplikasi sideloading yang menandatangani ulang |
-| **macOS** | `Lafzi-*.dmg` dari Releases | Belum dinotarisasi; saat pertama dibuka, izinkan lewat System Settings → Privacy & Security |
+Pencarian suara di Android/iOS/macOS mengandalkan layanan speech sistem (beberapa perangkat butuh koneksi internet). Di web tombol suara dimatikan karena dukungan bahasa Arab di Web Speech API masih belum konsisten antarbrowser.
 
-Aplikasi Android ini bisa dipasang berdampingan dengan aplikasi Lafzi Android
-asli, karena keduanya memakai nama paket yang berbeda.
+## Dokumentasi teknis
 
-## Tips
+- [docs/architecture.md](docs/architecture.md): cara kerja indeks, mesin pencari, performa UI/backend, dan mode offline web.
+- [docs/development.md](docs/development.md): setup lokal, perintah build, struktur proyek, dan pengujian.
+- [docs/deployment.md](docs/deployment.md): deploy Cloudflare Pages dan workflow rilis GitHub Actions.
+- [docs/licensing.md](docs/licensing.md): rincian lisensi GPL-3.0, atribusi, dan status aset bawaan.
 
-- **Hasil kosong?** Pastikan lafadznya memang ada di dalam Al-Qur'an — bukan
-  hadits, doa, atau nama surat. Coba juga ejaan lain, atau matikan
-  *Perhitungkan huruf vokal* di Pengaturan agar pencarian lebih luas
-  (`munafiqun` akan ikut menemukan `munafiqin`).
-- **Hasil terlalu banyak?** Tambahkan kata lain pada pencarian.
-- **Ingin melihat seberapa cocok hasilnya?** Aktifkan *Tampilkan tingkat
-  kesamaan* di Pengaturan; persentase dan bilahnya muncul di setiap kartu hasil.
-- **Pencarian suara** memerlukan koneksi internet pada sebagian perangkat,
-  karena memakai layanan pengenalan suara bawaan sistem.
-- **Pencarian suara tidak tersedia di web**, karena dukungan Web Speech API
-  untuk bahasa Arab belum konsisten antarperamban. Kode sumber aplikasi bisa
-  dibuka dari menu **⋮ → Kode sumber**.
+## Kredit & lisensi
 
-## Lisensi dan kredit
+Proyek ini adalah port Flutter dari [Lafzi Android](https://github.com/lafzi/lafzi-android) (Copyright © 2017-2019 proyek Lafzi dan kontributornya, termasuk Alfat Saputra Harun dan Muhammad Abrari), yang berawal dari penelitian skripsi di Departemen Ilmu Komputer IPB. Database dan indeksnya dibangun dengan [lafzi-indexer](https://github.com/lafzi/lafzi-indexer) memakai teks Al-Qur'an dari [Tanzil](https://tanzil.net).
 
-Lafzi adalah perangkat lunak bebas di bawah **GNU General Public License v3.0**.
-Teks lisensi lengkap ada di [LICENSE](LICENSE).
-
-Proyek ini merupakan versi Flutter dari [Lafzi Android](https://github.com/lafzi/lafzi-android)
-karya proyek Lafzi dan para kontributornya (Copyright © 2017–2019), termasuk
-Alfat Saputra Harun dan Muhammad Abrari. Rincian perubahan, atribusi, dan
-ketentuan aset pihak ketiga ada di [NOTICE](NOTICE) dan
-[docs/licensing.md](docs/licensing.md).
-
-Basis data dan indeks pencariannya dibangun dengan
-[lafzi-indexer](https://github.com/lafzi/lafzi-indexer), memakai teks Al-Qur'an
-dari [Tanzil](https://tanzil.net).
-
-Kode sumber: <https://github.com/xaepudin/lafzi>
-
-## Untuk pengembang
-
-Dokumentasi teknis dipindahkan ke folder `docs/`:
-
-- [docs/development.md](docs/development.md) — menyiapkan lingkungan,
-  menjalankan, membangun, dan menguji aplikasi.
-- [docs/architecture.md](docs/architecture.md) — cara kerja pencarian Latin,
-  pencarian Arab, pencarian suara, dan mode luring di web.
-- [docs/deployment.md](docs/deployment.md) — Cloudflare Pages, GitHub Actions,
-  secret yang diperlukan, dan cara merilis.
-- [docs/licensing.md](docs/licensing.md) — lisensi, atribusi, dan kewajiban
-  saat mendistribusikan ulang.
-
-Masukan dan laporan bug sangat diterima lewat
-[Issues](https://github.com/xaepudin/lafzi/issues).
+Dilisensikan di bawah **GNU General Public License v3.0** ([LICENSE](LICENSE)). Detail perubahan dan catatan aset ada di [NOTICE](NOTICE) dan [docs/licensing.md](docs/licensing.md).
